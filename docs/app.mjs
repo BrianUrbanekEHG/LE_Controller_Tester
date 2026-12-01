@@ -169,7 +169,7 @@ function stat(field, name) {
 }
 const diagnostic = {};
 for (const [title, rows] of Object.entries({
-  Input: { left: 'Left stick', right: 'Right stick', active: 'Effective aim input', movement: 'Movement orientation', aim: 'Targeting orientation', mode: 'Cast aim', facing: 'Animation orientation' },
+  Input: { left: 'Left stick', right: 'Right stick', r3: 'R3 clicks detected', active: 'Effective aim input', movement: 'Movement orientation', aim: 'Targeting orientation', mode: 'Cast aim', facing: 'Animation orientation' },
   Action: { skill: 'Active skill', lock: 'Animation lock', selected: 'Selected enemy', eligible: 'Eligible enemies', reticle: 'Reticle distance', pads: 'Placement pads hit' }
 })) {
   const field = group(byId('diagnostics'), title);
@@ -212,6 +212,7 @@ function updateDiagnostics(frameInput) {
   const values = {
     left: stickInfo(frameInput.padLeft),
     right: `${stickInfo(frameInput.padRight)} · ${frameInput.padRight.active ? 'active' : 'neutral'}`,
+    r3: frameInput.r3Clicks ?? 'No supported gamepad',
     active: frameInput.right.active ? `${degrees(frameInput.right.angle)} / ${frameInput.right.strength.toFixed(2)}` : 'Neutral · facing',
     movement: frameInput.left.active ? degrees(p.moveAngle) : 'Neutral',
     aim: degrees(p.aim),
@@ -241,12 +242,9 @@ function updateDiagnostics(frameInput) {
   byId('pause').setAttribute('aria-pressed', sim.paused);
   for (const [key, button] of Object.entries(skillButtons)) button.classList.toggle('active', cast?.key === key);
   const device = byId('device');
-  if (device.title !== frameInput.device || !device.dataset.ready) {
-    device.title = frameInput.device;
-    device.dataset.ready = 'true';
-    device.textContent = frameInput.device ? 'Gamepad connected' : 'Keyboard active';
-    device.classList.toggle('connected', Boolean(frameInput.device));
-  }
+  device.title = frameInput.device;
+  setText(device, frameInput.padStatus);
+  device.classList.toggle('connected', frameInput.r3Clicks !== null);
 }
 
 resetArena();

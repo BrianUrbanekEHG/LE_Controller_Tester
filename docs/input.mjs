@@ -18,6 +18,7 @@ export class Input {
   actions = [];
   buttons = [];
   padIndex = null;
+  r3Clicks = 0;
   pointer = null;
 
   constructor(canvas) {
@@ -52,18 +53,25 @@ export class Input {
   }
 
   poll(settings) {
-    let pad;
+    let connected = [];
     try {
-      pad = Array.from(navigator.getGamepads?.() ?? []).find(item => item?.connected && item.mapping === 'standard');
+      connected = Array.from(navigator.getGamepads?.() ?? []).filter(item => item?.connected);
     } catch {
       // Embedded hosts can restrict gamepad access. Keyboard input still works.
     }
-    if ((pad?.index ?? null) !== this.padIndex) this.buttons = [];
+    const pad = connected.find(item => item.mapping === 'standard');
+    if ((pad?.index ?? null) !== this.padIndex) {
+      this.buttons = [];
+      this.r3Clicks = 0;
+    }
     this.padIndex = pad?.index ?? null;
     const pressed = index => Boolean(pad?.buttons[index]?.pressed || pad?.buttons[index]?.value > .55);
     for (const [index, action] of Object.entries(gamepadButtons)) {
       const down = pressed(index);
-      if (down && !this.buttons[index]) this.actions.push(action);
+      if (down && !this.buttons[index]) {
+        this.actions.push(action);
+        if (action === 'toggleReticle') this.r3Clicks++;
+      }
       this.buttons[index] = down;
     }
     const axis = (positive, negative) => Number(this.keys.has(positive)) - Number(this.keys.has(negative));
@@ -80,7 +88,10 @@ export class Input {
     }
     return {
       left: keyLeft.active ? keyLeft : padLeft, right, padLeft, padRight,
-      device: pad?.id ?? '', actions: this.actions.splice(0)
+      device: pad?.id ?? connected[0]?.id ?? '',
+      padStatus: pad ? 'Gamepad connected' : connected.length ? 'Controller mapping unsupported' : 'Keyboard active',
+      r3Clicks: pad ? this.r3Clicks : null,
+      actions: this.actions.splice(0)
     };
   }
 }

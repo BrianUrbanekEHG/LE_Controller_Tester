@@ -24,6 +24,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Version the browser assets
+        run: |
+          mkdir -p "docs/assets/$GITHUB_SHA"
+          cp docs/*.mjs docs/style.css "docs/assets/$GITHUB_SHA/"
+          sed -i -e "s|\./app.mjs|./assets/$GITHUB_SHA/app.mjs|" \
+                 -e "s|\./style.css|./assets/$GITHUB_SHA/style.css|" docs/index.html
+
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
