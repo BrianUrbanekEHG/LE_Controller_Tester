@@ -15,14 +15,14 @@
 </header>
 <div class="workspace">
 <section class="stage">
-  <div class="toolbar"><div><label for="scenario">Scenario</label><select id="scenario" aria-label="Scenario"></select></div><div class="actions"><button id="restart" type="button">Reset arena</button><button id="pause" type="button" aria-pressed="false">Pause</button></div></div>
-  <div class="board"><canvas id="arena" tabindex="0" aria-label="Combat arena. Use WASD to move, arrow keys to aim, and keys 1 to 4 to cast."></canvas>
+  <div class="toolbar"><div><label for="scenario">Scenario</label><select id="scenario" aria-label="Scenario"></select></div><div class="actions"><button id="reticle-toggle" type="button" aria-pressed="false">Reticle</button><button id="restart" type="button">Reset arena</button><button id="pause" type="button" aria-pressed="false">Pause</button></div></div>
+  <div class="board"><canvas id="arena" tabindex="0" aria-label="Combat arena. Use WASD to move, arrow keys to aim, T to toggle the reticle, and keys 1 to 4 to cast."></canvas>
     <div class="arena-top"><div id="arena-state">SIMULATION LIVE</div><div id="arena-detail"></div></div>
     <div class="legend"><span class="far">Far cone</span><span class="near">Near cone</span><span class="reticle">Reticle</span><span class="chosen">Selected target</span></div>
   </div>
   <div class="objective" id="objective"></div>
   <div class="skills" id="skills" aria-label="Combat skills"></div>
-  <div class="bindings"><span><b>Move</b> WASD / LS</span><span><b>Aim</b> Arrows / RS</span><span><b>Range</b> Shift + ↑/↓ / RS</span><span><b>Dodge</b> Space / A</span><span><b>Potion</b> F / B</span><span><b>Pause</b> P / Menu</span></div>
+  <div class="bindings"><span><b>Move</b> WASD / LS</span><span><b>Aim</b> Arrows / RS</span><span><b>Reticle</b> T / R3</span><span><b>Fine aim</b> Shift + arrows / partial tilt</span><span><b>Dodge</b> Space / A</span><span><b>Potion</b> F / B</span><span><b>Pause</b> P / Menu</span></div>
 </section>
 <aside class="side">
   <div class="panel-head"><h2>Lab controls</h2><button id="collapse" type="button" aria-expanded="true" aria-controls="panel">Collapse</button></div>

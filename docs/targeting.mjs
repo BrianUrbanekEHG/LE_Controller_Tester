@@ -113,16 +113,35 @@ export function selectTarget(enemies, player, aim, viewport, settings, skill, pr
   return { selected: selected?.enemy ?? null, candidates, reasons };
 }
 
-export function reticleRadius(current, intent, manual, dt, settings, limit, hold = false) {
-  const max = Math.max(0, Math.min(settings.reticleMax, limit));
-  const min = Math.min(settings.reticleMin, max);
-  if (manual) return clamp(current + manual * settings.radialSpeed * dt, min, max);
-  if (hold) return clamp(current, min, max);
-  if (intent.active) {
-    if (settings.radialMode === 'magnitude' || intent.direct) {
-      return min + intent.strength * (max - min);
-    }
-    return clamp(current + (intent.retract ? -1 : 1) * intent.strength * settings.radialSpeed * dt, min, max);
+const blend = (cutoff, dt) => 1 - Math.exp(-2 * Math.PI * cutoff * dt);
+const lerp = (from, to, amount) => from + (to - from) * amount;
+
+export class ReticleSmoothing {
+  reset() {
+    this.position = null;
   }
-  return settings.returnMode === 'snap' ? min : clamp(current - settings.returnSpeed * dt, min, max);
+
+  sample(input, dt) {
+    if (!this.position || dt <= 0) {
+      this.previous = this.position = input;
+      this.velocity = { x: 0, y: 0 };
+      return input;
+    }
+    const amount = blend(1, dt);
+    const vx = lerp(this.velocity.x, (input.x - this.previous.x) / dt, amount);
+    const vy = lerp(this.velocity.y, (input.y - this.previous.y) / dt, amount);
+    this.previous = input;
+    this.velocity = { x: vx, y: vy };
+    const follow = blend(2.5 + 8 * Math.hypot(vx, vy), dt);
+    this.position = { x: lerp(this.position.x, input.x, follow), y: lerp(this.position.y, input.y, follow) };
+    return this.position;
+  }
+}
+
+// The lab camera stays centered on the player. Match the game's screen-pixel mapping.
+export function reticleOffset(aim, viewport) {
+  const strength = clamp(Math.hypot(aim.x, aim.y), 0, 1);
+  if (!strength) return { x: 0, y: 0 };
+  const angle = Math.atan2(aim.y, aim.x);
+  return polar({ x: 0, y: 0 }, angle, strength * rayToViewport(angle, viewport));
 }

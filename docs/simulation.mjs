@@ -1,17 +1,20 @@
-import { angleBetween, arenaSize, bearing, distance, enemyOverlapsSector, polar, radians, rayToViewport, reticleRadius, selectTarget, wrapPoint } from './targeting.mjs';
+import { angleBetween, arenaSize, bearing, distance, enemyOverlapsSector, polar, radians, rayToViewport, reticleOffset, ReticleSmoothing, selectTarget, wrapPoint } from './targeting.mjs';
+
+// Controller fallback is 10 game units. The lab's 4-unit near cone is 105 px.
+const forwardFallback = 10 * 105 / 4;
 
 export const SKILLS = {
   fireball: { name: 'Fireball', kind: 'Projectile', key: '1 / RB', icon: '✦', color: '#ff9d75', ink: '#9e3926', wash: '#f8e8dc', range: Infinity, lock: 1, release: .42, damage: 32 },
   slash: { name: 'Sword Slash', kind: 'Melee', key: '2 / LB', icon: '◒', color: '#9af0bc', ink: '#28654a', wash: '#e6f0e5', range: 88, lock: .8, release: .35, damage: 42, halfSweep: radians(48) },
-  meteor: { name: 'Meteor', kind: 'Ground impact', key: '3 / RT', icon: '✷', color: '#ffd188', ink: '#835614', wash: '#f7ecd7', radius: 54, lock: 1.75, release: .8, damage: 55 },
-  glyph: { name: 'Glyph of Dominion', kind: 'Persistent zone', key: '4 / LT', icon: '◇', color: '#b9adff', ink: '#5148a0', wash: '#eee9f8', radius: 45, lock: 1.15, release: .55, damage: 12 }
+  meteor: { name: 'Meteor', kind: 'Ground impact', key: '3 / RT', icon: '✷', color: '#ffd188', ink: '#835614', wash: '#f7ecd7', radius: 54, range: forwardFallback, lock: 1.75, release: .8, damage: 55 },
+  glyph: { name: 'Glyph of Dominion', kind: 'Persistent zone', key: '4 / LT', icon: '◇', color: '#b9adff', ink: '#5148a0', wash: '#eee9f8', radius: 45, range: forwardFallback, lock: 1.15, release: .55, damage: 12 }
 };
 
 export const SCENARIOS = {
   precision: { name: 'Long-range precision', objective: 'Compare the near cone’s side coverage with the far cone’s narrow lane. Switch priorities to see which enemy wins.', enemies: [[61, -66], [58, 69], [144, -26], [217, 37], [246, -89], [286, 128], [-137, 72], [-126, -87], [85, 155]] },
   kiting: { name: 'Kiting', objective: 'Move away with WASD or the left stick while aiming back at the pursuing pack. Fireball commits to its target when you cast.', enemies: [[99, -42, 'aggressive'], [151, 10, 'aggressive'], [173, -80, 'aggressive'], [186, 76, 'aggressive'], [232, 24, 'aggressive']] },
   swarm: { name: 'Close-range swarm', objective: 'Use Sword Slash to test which nearby enemies the wide cone acquires and which fall within the actual sweep.', enemies: [[66, 5], [49, 58], [49, -59], [9, 77], [0, -72], [-54, 39], [-65, -22], [166, 4]] },
-  ground: { name: 'Ground placement', objective: 'Center Meteor or Glyph on the marked pads. Hold the right mouse button to aim directly, or adjust distance with Shift + ↑/↓.', enemies: [[-119, -95, 'aggressive'], [190, 33], [125, 102]], pads: [[146, -105], [197, 91], [-146, 89]] },
+  ground: { name: 'Ground placement', objective: 'Toggle the reticle with R3 or T. Aim Meteor or Glyph at a pad using the right stick, or hold right mouse to place the marker directly.', enemies: [[-119, -95, 'aggressive'], [190, 33], [125, 102]], pads: [[146, -105], [197, 91], [-146, 89]] },
   hidden: { name: 'Hidden enemies', objective: 'Aim straight at the row. In Enemies, reveal or disable individual targets and watch acquisition respond immediately.', enemies: [[73, 0, 'hidden'], [125, 0, 'untargetable'], [174, 0], [235, 18, 'hidden'], [200, -50], [76, -67, 'aggressive']] },
   alternating: { name: 'Alternating movement and casts', objective: 'Hold A + → or point the sticks in opposite directions. Cast with 1 or RB while holding both, then try the same cast while stationary.', enemies: [[135, 1], [224, 18], [-149, -2], [-225, 45], [62, 57]] }
 };
@@ -32,7 +35,10 @@ export class Simulation {
     this.effects = [];
     this.projectiles = [];
     this.zones = [];
-    this.reticle = this.settings.reticleMin;
+    this.showReticle = false;
+    this.usesReticle = false;
+    this.reticle = { x: 0, y: 0 };
+    this.reticleSmoothing = new ReticleSmoothing();
     this.inspectSkill = 'fireball';
     this.highlights = {};
     this.selection = null;
@@ -45,30 +51,32 @@ export class Simulation {
 
   target(viewport, aim, key = this.inspectSkill, remember = true) {
     const skill = SKILLS[key];
-    if (skill.range === undefined) return null;
+    if (this.usesReticle) return null;
     const result = selectTarget(this.enemies, this.player, aim, viewport, this.settings, skill, this.highlights[key], this.world);
     if (remember) this.highlights[key] = result.selected?.id;
     return result;
   }
 
-  step(dt, input, viewport) {
+  step(dt, input, viewport, aimDelta = dt) {
     this.input = input;
     if (this.viewport?.width !== viewport.width || this.viewport?.height !== viewport.height) {
       this.world = arenaSize(viewport);
       Object.assign(this.player, wrapPoint(this.player, this.world));
       this.viewport = viewport;
     }
-    if (input.actions.includes('pause')) this.paused = !this.paused;
+    const p = this.player;
+    for (const action of input.actions) {
+      if (action === 'pause') this.paused = !this.paused;
+      if (action === 'toggleReticle') this.showReticle = !this.showReticle;
+    }
+    this.updateAim(aimDelta, input, viewport);
     if (this.paused) {
-      this.selection = this.target(viewport, this.player.aim);
-      this.reticle = Math.min(this.reticle, this.settings.reticleMax, rayToViewport(this.player.aim, viewport, 16));
+      this.selection = this.target(viewport, p.aim);
       return;
     }
     this.time += dt;
-    const p = this.player;
     if (input.left.active) p.moveAngle = input.left.angle;
     if (!this.cast && !this.dodge && input.left.active) p.facing = p.moveAngle;
-    this.updateAim(dt, input, viewport);
     for (const action of input.actions) {
       if (!this.cast && !this.dodge && SKILLS[action]) this.startCast(action, viewport);
       if (action === 'dodge' && !this.cast && !this.dodge) {
@@ -99,7 +107,6 @@ export class Simulation {
       this.move(p.moveAngle, moveTime * input.left.strength * this.settings.moveSpeed);
       if (!this.cast && !this.dodge) p.facing = p.moveAngle;
     }
-    this.updateAim(0, input, viewport);
     this.tickWorld(dt);
     this.selection = this.target(viewport, p.aim);
   }
@@ -109,9 +116,15 @@ export class Simulation {
   }
 
   updateAim(dt, input, viewport) {
-    this.player.aim = input.right.active ? input.right.angle : this.player.facing;
-    const limit = rayToViewport(this.player.aim, viewport, 16);
-    this.reticle = reticleRadius(this.reticle, input.right, input.manual, dt, this.settings, limit, input.holdRadius);
+    const { left, right } = input;
+    this.player.aim = right.active ? right.angle : left.active ? left.angle : this.player.facing;
+    this.usesReticle = this.showReticle && right.active;
+    if (!this.usesReticle || right.point) this.reticleSmoothing.reset();
+    this.reticle = { x: 0, y: 0 };
+    if (!this.usesReticle) return;
+    this.reticle = right.point ?? reticleOffset(
+      this.reticleSmoothing.sample(polar(this.reticle, right.angle, right.strength), dt), viewport
+    );
   }
 
   startCast(key, viewport) {
@@ -119,10 +132,14 @@ export class Simulation {
     const skill = SKILLS[key];
     this.inspectSkill = key;
     const selected = this.target(viewport, p.aim, key)?.selected;
-    const angle = selected && distance(p, selected, this.world) > .1 ? bearing(p, selected, this.world) : p.aim;
+    const fallbackRange = Math.min(skill.range, forwardFallback, rayToViewport(p.aim, viewport));
+    const destination = this.usesReticle
+      ? wrapPoint({ x: p.x + this.reticle.x, y: p.y + this.reticle.y }, this.world)
+      : selected ?? wrapPoint(polar(p, p.aim, fallbackRange), this.world);
+    const angle = distance(p, destination, this.world) > .1 ? bearing(p, destination, this.world) : p.aim;
     const total = this.settings.castDuration * skill.lock;
     this.cast = {
-      key, angle, targetId: selected?.id, destination: wrapPoint(polar(p, p.aim, this.reticle), this.world),
+      key, angle, targetId: selected?.id, destination: { x: destination.x, y: destination.y },
       elapsed: 0, total, trigger: total * skill.release, fired: false
     };
     p.facing = angle;

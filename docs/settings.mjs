@@ -13,16 +13,8 @@ export const groups = {
   'Enemies': {
     respawnDelay: ['Respawn delay', 5, 1, 30, 1, ' s']
   },
-  'Reticle': {
-    radialMode: ['Distance control', 'magnitude', { magnitude: 'Analog magnitude', travel: 'Radial travel' }],
-    radialSpeed: ['Radial speed', 215, 40, 520, 5, ' px/s'],
-    reticleMin: ['Minimum distance', 34, 12, 160, 1, ' px'],
-    reticleMax: ['Maximum distance', 370, 80, 900, 1, ' px'],
-    returnMode: ['On release', 'snap', { snap: 'Snap back', drift: 'Drift back' }],
-    returnSpeed: ['Return speed', 225, 25, 650, 5, ' px/s']
-  },
   'Input and movement': {
-    deadZone: ['Right-stick dead zone', .15, 0, .5, .01, ''],
+    deadZone: ['Right-stick dead zone', .05, 0, .5, .01, ''],
     leftDeadZone: ['Left-stick dead zone', .16, 0, .5, .01, ''],
     moveSpeed: ['Movement speed', 185, 60, 420, 5, ' px/s'],
     castDuration: ['Base cast lock', .31, .06, 1.1, .01, ' s'],
@@ -51,6 +43,5 @@ export function validateConfig(candidate) {
     if (!valid) throw Error(`Invalid setting for ${spec[0]}.`);
     result[key] = value;
   }
-  if (result.reticleMin > result.reticleMax) throw Error('Minimum reticle distance exceeds maximum distance.');
   return result;
 }

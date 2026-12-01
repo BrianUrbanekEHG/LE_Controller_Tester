@@ -41,6 +41,7 @@ function resetArena() {
 scenario.addEventListener('change', resetArena);
 byId('restart').addEventListener('click', resetArena);
 byId('pause').addEventListener('click', () => buttonAction('pause'));
+byId('reticle-toggle').addEventListener('click', () => buttonAction('toggleReticle'));
 byId('collapse').addEventListener('click', event => {
   const panel = byId('panel');
   panel.hidden = !panel.hidden;
@@ -114,18 +115,11 @@ for (const [title, specs] of Object.entries(groups)) {
     };
     control.addEventListener('input', () => {
       settings[key] = typeof initial === 'boolean' ? control.checked : typeof initial === 'number' ? Number(control.value) : control.value;
-      if (key === 'reticleMin' && settings.reticleMin > settings.reticleMax) settings.reticleMax = settings.reticleMin;
-      if (key === 'reticleMax' && settings.reticleMax < settings.reticleMin) settings.reticleMin = settings.reticleMax;
       syncSettings();
       saveSettings();
     });
   }
 }
-const reticleHint = document.createElement('p');
-reticleHint.className = 'side-note';
-reticleHint.textContent = 'In radial travel mode, hold an aim direction to extend and click RS while holding direction to retract. For keyboard distance, hold Shift after aiming and press ↑ or ↓. Hold right mouse to place directly.';
-byId('setting-returnSpeed').closest('.group').append(reticleHint);
-
 function syncSettings() {
   Object.values(settingsControls).forEach(sync => sync());
 }
@@ -175,7 +169,7 @@ function stat(field, name) {
 }
 const diagnostic = {};
 for (const [title, rows] of Object.entries({
-  Input: { left: 'Left stick', right: 'Right stick', active: 'Effective aim input', movement: 'Movement orientation', aim: 'Targeting orientation', facing: 'Animation orientation' },
+  Input: { left: 'Left stick', right: 'Right stick', active: 'Effective aim input', movement: 'Movement orientation', aim: 'Targeting orientation', mode: 'Cast aim', facing: 'Animation orientation' },
   Action: { skill: 'Active skill', lock: 'Animation lock', selected: 'Selected enemy', eligible: 'Eligible enemies', reticle: 'Reticle distance', pads: 'Placement pads hit' }
 })) {
   const field = group(byId('diagnostics'), title);
@@ -221,12 +215,13 @@ function updateDiagnostics(frameInput) {
     active: frameInput.right.active ? `${degrees(frameInput.right.angle)} / ${frameInput.right.strength.toFixed(2)}` : 'Neutral · facing',
     movement: frameInput.left.active ? degrees(p.moveAngle) : 'Neutral',
     aim: degrees(p.aim),
+    mode: sim.usesReticle ? 'Reticle' : 'Cones',
     facing: degrees(p.facing),
     skill: cast ? SKILLS[cast.key].name : '—',
     lock: cast ? `${Math.max(0, cast.total - cast.elapsed).toFixed(2)} s` : 'Free',
     selected: selected ? `E${selected}${cast ? ' · committed' : ''}` : '—',
-    eligible: selection ? String(selection.candidates.length) : 'Ground skill',
-    reticle: `${Math.round(sim.reticle)} px`,
+    eligible: selection ? String(selection.candidates.length) : 'Reticle aim',
+    reticle: sim.showReticle ? `${Math.round(Math.hypot(sim.reticle.x, sim.reticle.y))} px` : 'Off',
     pads: sim.pads.length ? `${sim.pads.filter(pad => pad.lit).length} / ${sim.pads.length}` : '—'
   };
   if (currentTab === 'diagnostics') {
@@ -235,12 +230,13 @@ function updateDiagnostics(frameInput) {
   if (currentTab === 'enemies') {
     for (const enemy of sim.enemies) {
       const remaining = sim.respawnRemaining(enemy);
-      const status = remaining === null ? selection?.reasons[enemy.id] ?? 'Ground skill' : `Respawns in ${Math.ceil(remaining)} s`;
+      const status = remaining === null ? selection?.reasons[enemy.id] ?? 'Reticle aim' : `Respawns in ${Math.ceil(remaining)} s`;
       setText(enemyReasons[enemy.id], status);
     }
   }
   byId('arena-state').textContent = sim.paused ? 'SIMULATION PAUSED' : cast ? `CAST LOCK · ${SKILLS[cast.key].name.toUpperCase()}` : 'SIMULATION LIVE';
   byId('arena-detail').textContent = `HP ${p.health}  ·  ${selected ? `TARGET E${selected}` : 'NO TARGET'}`;
+  byId('reticle-toggle').setAttribute('aria-pressed', sim.showReticle);
   byId('pause').textContent = sim.paused ? 'Resume' : 'Pause';
   byId('pause').setAttribute('aria-pressed', sim.paused);
   for (const [key, button] of Object.entries(skillButtons)) button.classList.toggle('active', cast?.key === key);
@@ -257,10 +253,10 @@ resetArena();
 let last = 0;
 let lastHud = -100;
 function frame(time) {
-  const dt = last ? Math.min(.025, (time - last) / 1000) : 0;
+  const elapsed = last ? (time - last) / 1000 : 0;
   last = time;
-  const frameInput = input.poll(settings, arena.view);
-  sim.step(dt, frameInput, arena.view);
+  const frameInput = input.poll(settings);
+  sim.step(Math.min(.025, elapsed), frameInput, arena.view, elapsed);
   arena.render(sim);
   if (time - lastHud > 80) {
     updateDiagnostics(frameInput);

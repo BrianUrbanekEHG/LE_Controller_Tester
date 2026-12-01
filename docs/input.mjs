@@ -1,10 +1,10 @@
-import { clamp, rayToViewport } from './targeting.mjs';
+import { clamp } from './targeting.mjs';
 
 const bindings = {
   Digit1: 'fireball', Digit2: 'slash', Digit3: 'meteor', Digit4: 'glyph',
-  Space: 'dodge', KeyF: 'potion', KeyP: 'pause'
+  Space: 'dodge', KeyF: 'potion', KeyP: 'pause', KeyT: 'toggleReticle'
 };
-const gamepadButtons = { 0: 'dodge', 1: 'potion', 4: 'slash', 5: 'fireball', 6: 'glyph', 7: 'meteor', 9: 'pause' };
+const gamepadButtons = { 0: 'dodge', 1: 'potion', 4: 'slash', 5: 'fireball', 6: 'glyph', 7: 'meteor', 9: 'pause', 11: 'toggleReticle' };
 const controls = new Set([...Object.keys(bindings), 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 
 function stick(x = 0, y = 0, deadZone = 0) {
@@ -19,7 +19,6 @@ export class Input {
   buttons = [];
   padIndex = null;
   pointer = null;
-  lastKeyAngle = null;
 
   constructor(canvas) {
     window.addEventListener('keydown', event => {
@@ -50,10 +49,9 @@ export class Input {
     this.keys.clear();
     this.actions.length = 0;
     this.pointer = null;
-    this.lastKeyAngle = null;
   }
 
-  poll(settings, viewport) {
+  poll(settings) {
     let pad;
     try {
       pad = Array.from(navigator.getGamepads?.() ?? []).find(item => item?.connected && item.mapping === 'standard');
@@ -73,28 +71,15 @@ export class Input {
     const padLeft = stick(pad?.axes[0], pad?.axes[1], settings.leftDeadZone);
     const padRight = stick(pad?.axes[2], pad?.axes[3], settings.deadZone);
     const keyLeft = stick(axis('KeyD', 'KeyA'), axis('KeyS', 'KeyW'));
-    const keyRight = stick(axis('ArrowRight', 'ArrowLeft'), shifted ? 0 : axis('ArrowDown', 'ArrowUp'));
-    if (keyRight.active) this.lastKeyAngle = keyRight.angle;
-    const left = keyLeft.active ? keyLeft : padLeft;
+    const keyRight = stick(axis('ArrowRight', 'ArrowLeft'), axis('ArrowDown', 'ArrowUp'));
+    if (shifted) keyRight.strength *= .5;
     let right = keyRight.active ? keyRight : padRight;
-    if (this.pointer && !right.active) {
-      const { x, y } = this.pointer;
-      const radius = Math.hypot(x, y);
-      if (radius > 2) {
-        const angle = Math.atan2(y, x);
-        const edge = rayToViewport(angle, viewport, 16);
-        const max = Math.min(edge, settings.reticleMax);
-        const min = Math.min(max, settings.reticleMin);
-        right = { active: true, angle, raw: 0, strength: clamp((radius - min) / Math.max(1, max - min), 0, 1), direct: true };
-      }
-    }
-    if (shifted && !right.active && this.lastKeyAngle !== null) {
-      right = { raw: 0, active: true, angle: this.lastKeyAngle, strength: 0 };
+    if (!right.active && this.pointer) {
+      const pointer = stick(this.pointer.x, this.pointer.y);
+      right = { ...pointer, active: Math.hypot(this.pointer.x, this.pointer.y) > 2, point: this.pointer };
     }
     return {
-      holdRadius: shifted && !right.direct && !padRight.active,
-      left, right: { ...right, retract: pressed(11) }, padLeft, padRight,
-      manual: shifted ? axis('ArrowUp', 'ArrowDown') : 0,
+      left: keyLeft.active ? keyLeft : padLeft, right, padLeft, padRight,
       device: pad?.id ?? '', actions: this.actions.splice(0)
     };
   }

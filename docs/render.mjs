@@ -1,7 +1,7 @@
 import { ENEMY_RADIUS, arenaSize, farConeHalfWidth, polar, radians, rayToViewport, relativePosition } from './targeting.mjs';
 import { SKILLS } from './simulation.mjs';
 
-const colors = { far: '#9da8ff', near: '#68d3ad', reticle: '#f6d294', chosen: '#ff997e', movement: '#83e4cf', facing: '#edeffe' };
+const colors = { far: '#9da8ff', near: '#68d3ad', reticle: '#61deff', chosen: '#ff997e', movement: '#83e4cf', facing: '#edeffe' };
 
 export class Arena {
   constructor(canvas) {
@@ -122,7 +122,7 @@ export class Arena {
     c.save();
     c.translate(w / 2, h / 2);
     this.grid(p, world);
-    if (s.showCones) {
+    if (s.showCones && !sim.usesReticle) {
       this.farCone(p.aim, radians(s.farAngle / 2), s.farSetback);
       this.sector(0, 0, p.aim, radians(s.nearAngle / 2), s.nearRange, '#7af0be8c', '#54cf9938');
     }
@@ -175,14 +175,6 @@ export class Arena {
       }
       c.globalAlpha = 1;
     }
-    const target = polar({ x: 0, y: 0 }, p.aim, sim.reticle);
-    this.circle(target.x, target.y, 10, colors.reticle, null, 1.6);
-    this.circle(target.x, target.y, 2, null, colors.reticle);
-    for (let i = 0; i < 4; i++) {
-      const angle = i * Math.PI / 2;
-      const a = polar(target, angle, 7), b = polar(target, angle, 15);
-      this.line(a.x, a.y, b.x, b.y, colors.reticle, 1.5);
-    }
     if (s.showVectors) {
       this.vector(p.aim, 77, colors.far, 'A');
       if (sim.input?.left.active) this.vector(p.moveAngle, 54, colors.movement, 'M');
@@ -201,6 +193,10 @@ export class Arena {
     this.paint('#fff6e6', skill?.color || '#d5d7ff', 1.4);
     c.restore();
     this.text('YOU', -10, 37, '#ebebfa', 10);
+    if (sim.showReticle) {
+      const { x, y } = sim.reticle;
+      this.circle(x, y, 10, sim.usesReticle ? colors.reticle : colors.reticle + '88', null, 1.6);
+    }
     c.restore();
   }
 
