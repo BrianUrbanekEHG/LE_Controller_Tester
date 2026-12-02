@@ -2,10 +2,10 @@ import { clamp } from './targeting.mjs';
 
 const bindings = {
   Digit1: 'fireball', Digit2: 'slash', Digit3: 'meteor', Digit4: 'glyph',
-  Space: 'dodge', KeyF: 'potion', KeyP: 'pause', KeyT: 'toggleReticle'
+  Space: 'dodge', KeyF: 'potion', KeyP: 'pause'
 };
-const gamepadButtons = { 0: 'dodge', 1: 'potion', 4: 'slash', 5: 'fireball', 6: 'glyph', 7: 'meteor', 9: 'pause', 11: 'toggleReticle' };
-const controls = new Set([...Object.keys(bindings), 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
+const gamepadButtons = { 0: 'dodge', 2: 'potion', 4: 'slash', 5: 'fireball', 6: 'glyph', 7: 'meteor', 9: 'pause' };
+const controls = new Set([...Object.keys(bindings), 'KeyT', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 
 function stick(x = 0, y = 0, deadZone = 0) {
   const raw = clamp(Math.hypot(x, y), 0, 1);
@@ -70,10 +70,12 @@ export class Input {
       const down = pressed(index);
       if (down && !this.buttons[index]) {
         this.actions.push(action);
-        if (action === 'toggleReticle') this.r3Clicks++;
       }
       this.buttons[index] = down;
     }
+    const r3Held = pressed(11);
+    if (r3Held && !this.buttons[11]) this.r3Clicks++;
+    this.buttons[11] = r3Held;
     const axis = (positive, negative) => Number(this.keys.has(positive)) - Number(this.keys.has(negative));
     const shifted = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const padLeft = stick(pad?.axes[0], pad?.axes[1], settings.leftDeadZone);
@@ -82,7 +84,7 @@ export class Input {
     const keyRight = stick(axis('ArrowRight', 'ArrowLeft'), axis('ArrowDown', 'ArrowUp'));
     if (shifted) keyRight.strength *= .5;
     let right = keyRight.active ? keyRight : padRight;
-    if (!right.active && this.pointer) {
+    if (this.pointer) {
       const pointer = stick(this.pointer.x, this.pointer.y);
       right = { ...pointer, active: Math.hypot(this.pointer.x, this.pointer.y) > 2, point: this.pointer };
     }
@@ -91,6 +93,7 @@ export class Input {
       device: pad?.id ?? connected[0]?.id ?? '',
       padStatus: pad ? 'Gamepad connected' : connected.length ? 'Controller mapping unsupported' : 'Keyboard active',
       r3Clicks: pad ? this.r3Clicks : null,
+      reticleHeld: r3Held || this.keys.has('KeyT') || Boolean(this.pointer),
       actions: this.actions.splice(0)
     };
   }

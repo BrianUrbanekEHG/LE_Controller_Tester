@@ -14,7 +14,7 @@ export const SCENARIOS = {
   precision: { name: 'Long-range precision', objective: 'Compare the near cone’s side coverage with the far cone’s narrow lane. Switch priorities to see which enemy wins.', enemies: [[61, -66], [58, 69], [144, -26], [217, 37], [246, -89], [286, 128], [-137, 72], [-126, -87], [85, 155]] },
   kiting: { name: 'Kiting', objective: 'Move away with WASD or the left stick while aiming back at the pursuing pack. Fireball commits to its target when you cast.', enemies: [[99, -42, 'aggressive'], [151, 10, 'aggressive'], [173, -80, 'aggressive'], [186, 76, 'aggressive'], [232, 24, 'aggressive']] },
   swarm: { name: 'Close-range swarm', objective: 'Use Sword Slash to test which nearby enemies the wide cone acquires and which fall within the actual sweep.', enemies: [[66, 5], [49, 58], [49, -59], [9, 77], [0, -72], [-54, 39], [-65, -22], [166, 4]] },
-  ground: { name: 'Ground placement', objective: 'Toggle the reticle with R3 or T. Aim Meteor or Glyph at a pad using the right stick, or hold right mouse to place the marker directly.', enemies: [[-119, -95, 'aggressive'], [190, 33], [125, 102]], pads: [[146, -105], [197, 91], [-146, 89]] },
+  ground: { name: 'Ground placement', objective: 'Hold right mouse to aim Meteor or Glyph at a pad. On gamepad, hold R3 while tilting the right stick.', enemies: [[-119, -95, 'aggressive'], [190, 33], [125, 102]], pads: [[146, -105], [197, 91], [-146, 89]] },
   hidden: { name: 'Hidden enemies', objective: 'Aim straight at the row. In Enemies, reveal or disable individual targets and watch acquisition respond immediately.', enemies: [[73, 0, 'hidden'], [125, 0, 'untargetable'], [174, 0], [235, 18, 'hidden'], [200, -50], [76, -67, 'aggressive']] },
   alternating: { name: 'Alternating movement and casts', objective: 'Hold A + → or point the sticks in opposite directions. Cast with 1 or RB while holding both, then try the same cast while stationary.', enemies: [[135, 1], [224, 18], [-149, -2], [-225, 45], [62, 57]] }
 };
@@ -65,10 +65,8 @@ export class Simulation {
       this.viewport = viewport;
     }
     const p = this.player;
-    for (const action of input.actions) {
-      if (action === 'pause') this.paused = !this.paused;
-      if (action === 'toggleReticle') this.showReticle = !this.showReticle;
-    }
+    if (input.actions.includes('pause')) this.paused = !this.paused;
+    this.showReticle = input.reticleHeld;
     this.updateAim(aimDelta, input, viewport);
     if (this.paused) {
       this.selection = this.target(viewport, p.aim);

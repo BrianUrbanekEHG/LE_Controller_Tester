@@ -41,7 +41,6 @@ function resetArena() {
 scenario.addEventListener('change', resetArena);
 byId('restart').addEventListener('click', resetArena);
 byId('pause').addEventListener('click', () => buttonAction('pause'));
-byId('reticle-toggle').addEventListener('click', () => buttonAction('toggleReticle'));
 byId('collapse').addEventListener('click', event => {
   const panel = byId('panel');
   panel.hidden = !panel.hidden;
@@ -237,7 +236,7 @@ function updateDiagnostics(frameInput) {
   }
   byId('arena-state').textContent = sim.paused ? 'SIMULATION PAUSED' : cast ? `CAST LOCK · ${SKILLS[cast.key].name.toUpperCase()}` : 'SIMULATION LIVE';
   byId('arena-detail').textContent = `HP ${p.health}  ·  ${selected ? `TARGET E${selected}` : 'NO TARGET'}`;
-  byId('reticle-toggle').setAttribute('aria-pressed', sim.showReticle);
+  setText(byId('reticle-state'), sim.showReticle ? 'Reticle held' : 'Reticle off');
   byId('pause').textContent = sim.paused ? 'Resume' : 'Pause';
   byId('pause').setAttribute('aria-pressed', sim.paused);
   for (const [key, button] of Object.entries(skillButtons)) button.classList.toggle('active', cast?.key === key);
